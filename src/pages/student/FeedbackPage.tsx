@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Star, CheckCircle2, Send } from 'lucide-react';
+import { Star, CheckCircle2, Send, AlertCircle } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { fetchMesses } from '../../services/databaseService';
+import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+import { useAuth } from '../../hooks/useAuth';
 import type { Mess } from '../../types/database';
 
 export const FeedbackPage: React.FC = () => {
+  const { user } = useAuth();
   const [messes, setMesses] = useState<Mess[]>([]);
   const [selectedMess, setSelectedMess] = useState('');
   const [feedbackType, setFeedbackType] = useState('taste');
@@ -15,6 +18,7 @@ export const FeedbackPage: React.FC = () => {
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -27,15 +31,45 @@ export const FeedbackPage: React.FC = () => {
     load();
   }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg(null);
+    if (!selectedMess) {
+      setErrorMsg('Please select a campus mess.');
+      return;
+    }
+
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setSubmitted(true);
-      setMessage('');
-      setTimeout(() => setSubmitted(false), 4000);
-    }, 600);
+
+    if (isSupabaseConfigured && user?.id) {
+      const [{ error: reviewErr }, { error: fbErr }] = await Promise.all([
+        (supabase.from('reviews') as any).insert({
+          user_id: user.id,
+          mess_id: selectedMess,
+          overall_rating: rating,
+          taste_rating: feedbackType === 'taste' ? rating : null,
+          hygiene_rating: feedbackType === 'hygiene' ? rating : null,
+          comment: message.trim(),
+        }),
+        (supabase.from('feedback') as any).insert({
+          user_id: user.id,
+          mess_id: selectedMess,
+          feedback_type: feedbackType,
+          rating,
+        }),
+      ]);
+
+      if (reviewErr && fbErr) {
+        setErrorMsg(reviewErr.message || 'Unable to submit review right now.');
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
+    setIsSubmitting(false);
+    setSubmitted(true);
+    setMessage('');
+    setTimeout(() => setSubmitted(false), 4500);
   };
 
   return (
@@ -45,6 +79,13 @@ export const FeedbackPage: React.FC = () => {
         description="Share your dining experience to help fellow students find reliable, clean, and tasty messes."
         badge={<Badge variant="blue" size="sm" dot>Student Feedback</Badge>}
       />
+
+      {errorMsg && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
       {submitted && (
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">

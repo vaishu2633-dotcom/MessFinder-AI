@@ -15,13 +15,18 @@ import {
   Share2
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
-import { fetchMessById } from '../../services/databaseService';
+import { fetchMessById, fetchMessMenus } from '../../services/databaseService';
+import { loadSavedMessIds, toggleSavedMess } from '../../services/preferencesService';
 import { getMessPlaceholderImage } from '../../utils/foodImages';
-import type { Mess } from '../../types/database';
+import { classifyMessDiet, formatDietTypeLabel } from '../../utils/recommendationEngine';
+import { useAuth } from '../../hooks/useAuth';
+import type { Mess, Menu } from '../../types/database';
 
 export const MessDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const [mess, setMess] = useState<Mess | null>(null);
+  const [menus, setMenus] = useState<Menu[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isSaved, setIsSaved] = useState(false);
@@ -38,16 +43,19 @@ export const MessDetailsPage: React.FC = () => {
       }
 
       setIsLoading(true);
-      const { data, error: fetchErr } = await fetchMessById(id);
+      const [{ data, error: fetchErr }, menuRes, savedIds] = await Promise.all([
+        fetchMessById(id),
+        fetchMessMenus(id),
+        loadSavedMessIds(user?.id),
+      ]);
       if (!isMounted) return;
 
       if (fetchErr || !data) {
         setError(fetchErr?.message || 'Mess record not found');
       } else {
         setMess(data);
-        // Check local saved status
-        const savedList = JSON.parse(localStorage.getItem('saved_messes') || '[]');
-        setIsSaved(savedList.includes(id));
+        setMenus(menuRes.data || []);
+        setIsSaved(savedIds.includes(id));
       }
       setIsLoading(false);
     }
@@ -57,20 +65,12 @@ export const MessDetailsPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [id]);
+  }, [id, user?.id]);
 
-  const handleToggleSave = () => {
+  const handleToggleSave = async () => {
     if (!id) return;
-    const savedList: string[] = JSON.parse(localStorage.getItem('saved_messes') || '[]');
-    let updated: string[];
-    if (savedList.includes(id)) {
-      updated = savedList.filter((mId) => mId !== id);
-      setIsSaved(false);
-    } else {
-      updated = [...savedList, id];
-      setIsSaved(true);
-    }
-    localStorage.setItem('saved_messes', JSON.stringify(updated));
+    const result = await toggleSavedMess(user?.id, id);
+    setIsSaved(result.saved);
   };
 
   const handleShare = () => {
@@ -115,9 +115,9 @@ export const MessDetailsPage: React.FC = () => {
 
   const rating = mess.public_rating || mess.rating;
   const reviewCount = mess.public_review_count || mess.total_reviews;
-  const isPureVeg =
-    (mess.veg_nonveg && mess.veg_nonveg.toLowerCase().includes('veg')) ||
-    (mess.name && mess.name.toLowerCase().includes('pure veg'));
+  const dietType = classifyMessDiet(mess);
+  const isPureVeg = dietType === 'veg';
+  const dietBadgeLabel = formatDietTypeLabel(dietType);
 
   const numericPrice = mess.monthly_price ? Number(mess.monthly_price) : null;
   const hasRealMonthlyPrice = numericPrice && numericPrice >= 1000;
@@ -128,7 +128,7 @@ export const MessDetailsPage: React.FC = () => {
   )}`;
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
+    <div className="w-full space-y-6 pb-12">
       {/* Top Back Navigation */}
       <div className="flex items-center justify-between">
         <Link
@@ -153,9 +153,17 @@ export const MessDetailsPage: React.FC = () => {
 
           {/* Floating Badges on Image */}
           <div className="absolute top-4 left-4 flex flex-wrap gap-2">
-            {isPureVeg && (
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white shadow-xs">
-                Pure Veg
+            {dietType !== 'unknown' && (
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-bold shadow-xs ${
+                  isPureVeg
+                    ? 'bg-emerald-600 text-white'
+                    : dietType === 'non_veg'
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-amber-500 text-white'
+                }`}
+              >
+                {dietBadgeLabel}
               </span>
             )}
             {mess.status === 'active' && (
@@ -261,7 +269,7 @@ export const MessDetailsPage: React.FC = () => {
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                 <span className="text-[10px] uppercase font-semibold text-slate-400 block">Diet Type</span>
                 <span className="text-xs font-bold text-slate-800 mt-0.5 block">
-                  {mess.veg_nonveg || (isPureVeg ? 'Pure Vegetarian' : 'Not specified')}
+                  {dietType !== 'unknown' ? dietBadgeLabel : 'Not available yet'}
                 </span>
               </div>
 
@@ -295,6 +303,41 @@ export const MessDetailsPage: React.FC = () => {
                 <p className="text-slate-500">
                   Contact the mess directly using the phone number above to inquire about monthly meal passes or trial coupons.
                 </p>
+              </div>
+            )}
+          </div>
+
+          {/* Menu Items Section */}
+          <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-subtle space-y-4">
+            <h2 className="text-lg font-bold text-slate-900">Food &amp; Menu</h2>
+            {menus.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                Detailed menu items are not available in the database yet for this mess.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {menus.map((item) => {
+                  const title =
+                    item.food_name ||
+                    (Array.isArray(item.menu_items) ? item.menu_items[0] : '') ||
+                    'Daily Meal';
+                  return (
+                    <div key={item.id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900">{title}</span>
+                        {typeof item.price === 'number' && (
+                          <span className="font-bold text-blue-700">₹{item.price}</span>
+                        )}
+                      </div>
+                      {item.meal_type && (
+                        <span className="inline-block text-[10px] font-semibold uppercase tracking-wider text-blue-600">
+                          {item.meal_type}
+                        </span>
+                      )}
+                      {item.description && <p className="text-slate-600">{item.description}</p>}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

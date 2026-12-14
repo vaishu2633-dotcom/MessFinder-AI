@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, School, Sliders, Bookmark, Phone, LogOut } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
@@ -6,31 +6,35 @@ import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { useAuth } from '../../hooks/useAuth';
+import { loadStudentPreferences, loadSavedMessIds } from '../../services/preferencesService';
+import { formatPreferenceDietLabel, type NormalizedPreferences } from '../../utils/recommendationEngine';
 
 export const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const { user, profile, logout } = useAuth();
 
-  const [savedCount] = useState<number>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('saved_messes') || '[]').length;
-    } catch {
-      return 0;
-    }
-  });
+  const [savedCount, setSavedCount] = useState<number>(0);
+  const [prefs, setPrefs] = useState<NormalizedPreferences | null>(null);
+  const [hasSavedPrefs, setHasSavedPrefs] = useState(false);
 
-  const [prefs] = useState<any>(() => {
-    try {
-      const stored = localStorage.getItem('student_preferences');
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+  useEffect(() => {
+    let isMounted = true;
+    Promise.all([loadStudentPreferences(user?.id), loadSavedMessIds(user?.id)]).then(
+      ([prefRes, savedIds]) => {
+        if (!isMounted) return;
+        setPrefs(prefRes.preferences);
+        setHasSavedPrefs(prefRes.hasSavedPreferences);
+        setSavedCount(savedIds.length);
+      }
+    );
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id]);
 
   const handleLogout = async () => {
     await logout();
-    navigate('/login');
+    navigate('/student/login');
   };
 
   const displayName = profile?.full_name || user?.user_metadata?.full_name || 'Student Account';
@@ -38,7 +42,7 @@ export const ProfilePage: React.FC = () => {
   const initial = displayName ? displayName[0].toUpperCase() : 'S';
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-12">
+    <div className="w-full space-y-6 pb-8">
       <PageHeader
         title="Student Profile"
         description="Your campus dining profile, saved messes, and active preferences."
@@ -115,11 +119,11 @@ export const ProfilePage: React.FC = () => {
               <Sliders className="h-4 w-4 text-blue-600" />
               <h3 className="text-sm font-bold text-slate-900">Your Dining Preferences</h3>
             </div>
-            {prefs ? (
+            {hasSavedPrefs && prefs ? (
               <div className="text-xs text-slate-600 space-y-1">
-                <p><strong>Diet:</strong> {prefs.diet === 'pure_veg' ? 'Pure Vegetarian' : prefs.diet === 'vegetarian' ? 'Vegetarian' : 'Veg & Non-Veg'}</p>
-                <p><strong>Budget:</strong> Up to ₹{prefs.budgetMax} / month</p>
-                <p><strong>Spice:</strong> {prefs.spiceTolerance || 'Medium'}</p>
+                <p><strong>Diet:</strong> {formatPreferenceDietLabel(prefs.diet)}</p>
+                <p><strong>Budget:</strong> ₹{prefs.minBudget} – ₹{prefs.budgetMax} / month</p>
+                <p><strong>Spice:</strong> <span className="capitalize">{prefs.spiceTolerance}</span></p>
                 <p><strong>Max Distance:</strong> {prefs.maxDistanceKm} km from campus</p>
               </div>
             ) : (
@@ -131,7 +135,7 @@ export const ProfilePage: React.FC = () => {
           <div className="pt-4">
             <Link to="/preferences/intake">
               <Button size="sm" variant="outline" className="w-full justify-center">
-                {prefs ? 'Update Preferences' : 'Set Preferences'}
+                {hasSavedPrefs ? 'Update Preferences' : 'Set Preferences'}
               </Button>
             </Link>
           </div>

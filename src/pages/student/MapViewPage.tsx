@@ -49,7 +49,7 @@ export const MapViewPage: React.FC = () => {
     : '#';
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-12">
+    <div className="w-full space-y-6 pb-12">
       <PageHeader
         title="Campus Dining Map"
         description="Explore mess locations around D. Y. Patil College of Engineering, Akurdi."
@@ -66,7 +66,7 @@ export const MapViewPage: React.FC = () => {
           {/* Visual Map Canvas */}
           <div className="lg:col-span-8">
             <Card className="border-slate-200 overflow-hidden shadow-subtle">
-              <div className="relative h-[520px] bg-gradient-to-br from-slate-100 via-blue-50/40 to-slate-200 flex items-center justify-center p-6 select-none overflow-hidden">
+              <div className="relative h-[520px] lg:h-[620px] bg-gradient-to-br from-slate-100 via-blue-50/40 to-slate-200 flex items-center justify-center p-6 select-none overflow-hidden">
                 {/* Subtle Grid Lines */}
                 <div className="absolute inset-0 bg-[linear-gradient(to_right,#e2e8f0_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f0_1px,transparent_1px)] bg-[size:3.5rem_3.5rem] [mask-image:radial-gradient(ellipse_65%_55%_at_50%_50%,#000_70%,transparent_100%)] opacity-75" />
 

@@ -31,7 +31,45 @@ export interface Mess {
   verification_status?: string;
   last_verified_at?: string;
   is_active?: boolean;
+  owner_id?: string;
+  service_type?: string;
+  nearby_landmark?: string;
+  meal_availability?: string;
   image_url?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface OwnerApplication {
+  id: string;
+  owner_id: string;
+  owner_name: string;
+  mess_name: string;
+  email: string;
+  phone: string;
+  campus_area?: string | null;
+  additional_notes?: string | null;
+  status: 'pending' | 'approved' | 'rejected' | string;
+  rejection_reason?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface OwnerVerificationDocument {
+  id: string;
+  owner_id: string;
+  mess_id?: string | null;
+  document_type: 'fssai_licence' | 'business_verification' | 'other' | string;
+  file_name: string;
+  file_path: string;
+  mime_type: string;
+  file_size_bytes: number;
+  verification_status: 'pending' | 'verified' | 'rejected' | string;
+  admin_notes?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -51,8 +89,15 @@ export interface Menu {
   mess_id: string;
   day_of_week?: string;
   meal_type?: string;
+  food_name?: string;
+  description?: string;
+  veg_nonveg?: string;
+  available_days?: string[];
+  image_url?: string;
+  menu_items?: string[];
   items?: string[];
   special_items?: string[];
+  price?: number;
   is_available?: boolean;
   created_at?: string;
   updated_at?: string;
@@ -61,10 +106,12 @@ export interface Menu {
 export interface MessStatus {
   id: string;
   mess_id: string;
+  status?: 'open' | 'closed' | 'crowded' | 'limited_service' | string;
   current_status?: 'open' | 'closed' | 'crowded' | 'limited_service' | string;
   crowd_level?: 'low' | 'moderate' | 'high' | 'full' | string;
   wait_time_minutes?: number;
   last_verified_at?: string;
+  created_at?: string;
   updated_at?: string;
 }
 
@@ -73,6 +120,7 @@ export interface User {
   email: string;
   full_name?: string;
   phone?: string;
+  role?: 'student' | 'owner' | 'pending_owner' | 'rejected_owner' | 'admin' | string;
   created_at?: string;
   updated_at?: string;
 }
@@ -81,7 +129,8 @@ export interface Review {
   id: string;
   mess_id: string;
   user_id: string;
-  rating: number;
+  overall_rating?: number;
+  rating?: number;
   taste_rating?: number;
   hygiene_rating?: number;
   quantity_rating?: number;
@@ -89,19 +138,28 @@ export interface Review {
   photos?: string[];
   verified_student?: boolean;
   created_at?: string;
+  updated_at?: string;
 }
 
 export interface StudentPreference {
-  id: string;
+  id?: string;
   user_id: string;
-  diet_preference?: 'vegetarian' | 'non-vegetarian' | 'eggetarian' | 'jain' | 'vegan' | string;
+  diet?: string;
+  min_budget?: number;
+  max_budget?: number;
+  preferred_cuisine?: string[];
+  spice_level?: string;
+  max_distance_km?: number;
+  // Extended client-synced preference fields (and optional DB columns)
+  diet_preference?: string;
   budget_min?: number;
   budget_max?: number;
   preferred_cuisines?: string[];
-  max_distance_km?: number;
-  spice_tolerance?: 'low' | 'medium' | 'high' | string;
+  spice_tolerance?: string;
   meal_frequency?: string;
   allergies?: string[];
+  hygiene_preference?: string;
+  min_rating?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -121,8 +179,9 @@ export interface Feedback {
   user_id?: string;
   mess_id?: string;
   feedback_type?: string;
+  rating?: number;
   category?: string;
-  message: string;
+  message?: string;
   status?: 'pending' | 'reviewed' | 'resolved' | string;
   created_at?: string;
 }
@@ -196,6 +255,8 @@ export interface Database {
       menus: { Row: Menu; Insert: Partial<Menu>; Update: Partial<Menu> };
       mess_status: { Row: MessStatus; Insert: Partial<MessStatus>; Update: Partial<MessStatus> };
       users: { Row: User; Insert: Partial<User>; Update: Partial<User> };
+      owner_applications: { Row: OwnerApplication; Insert: Partial<OwnerApplication>; Update: Partial<OwnerApplication> };
+      owner_verification_documents: { Row: OwnerVerificationDocument; Insert: Partial<OwnerVerificationDocument>; Update: Partial<OwnerVerificationDocument> };
       reviews: { Row: Review; Insert: Partial<Review>; Update: Partial<Review> };
       student_preferences: { Row: StudentPreference; Insert: Partial<StudentPreference>; Update: Partial<StudentPreference> };
       learned_preferences: { Row: LearnedPreference; Insert: Partial<LearnedPreference>; Update: Partial<LearnedPreference> };

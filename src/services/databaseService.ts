@@ -221,7 +221,7 @@ export async function verifyDatabaseConnection(): Promise<DatabaseVerificationRe
     // 1. Fetch messes
     const { data: messes, error: messError } = await supabase
       .from('messes')
-      .select('id, name, rating, monthly_price, is_active');
+      .select('id, name, public_rating, monthly_price, status');
 
     if (messError) {
       return {
@@ -254,7 +254,9 @@ export async function verifyDatabaseConnection(): Promise<DatabaseVerificationRe
       };
     }
 
-    const activeMesses = (messes || []).filter((m: any) => m.is_active !== false);
+    const activeMesses = (messes || []).filter(
+      (m: any) => !m.status || String(m.status).toLowerCase() === 'active'
+    );
 
     const locList = (locations || []) as Array<Pick<ReferenceLocation, 'id' | 'name' | 'latitude' | 'longitude'>>;
     const firstLoc = locList.length > 0 ? locList[0] : null;

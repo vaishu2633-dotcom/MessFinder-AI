@@ -5,10 +5,13 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { fetchMesses } from '../../services/databaseService';
+import { loadSavedMessIds, toggleSavedMess } from '../../services/preferencesService';
 import { getMessPlaceholderImage } from '../../utils/foodImages';
+import { useAuth } from '../../hooks/useAuth';
 import type { Mess } from '../../types/database';
 
 export const SavedMessesPage: React.FC = () => {
+  const { user } = useAuth();
   const [savedMesses, setSavedMesses] = useState<Mess[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -16,8 +19,10 @@ export const SavedMessesPage: React.FC = () => {
     let isMounted = true;
 
     async function loadInitial() {
-      const savedIds: string[] = JSON.parse(localStorage.getItem('saved_messes') || '[]');
-      const { data } = await fetchMesses();
+      const [savedIds, { data }] = await Promise.all([
+        loadSavedMessIds(user?.id),
+        fetchMesses(),
+      ]);
       if (!isMounted) return;
 
       if (data) {
@@ -34,17 +39,15 @@ export const SavedMessesPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [user?.id]);
 
-  const handleRemove = (id: string) => {
-    const savedIds: string[] = JSON.parse(localStorage.getItem('saved_messes') || '[]');
-    const updated = savedIds.filter((mId) => mId !== id);
-    localStorage.setItem('saved_messes', JSON.stringify(updated));
-    setSavedMesses(savedMesses.filter((m) => m.id !== id));
+  const handleRemove = async (id: string) => {
+    await toggleSavedMess(user?.id, id);
+    setSavedMesses((prev) => prev.filter((m) => m.id !== id));
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
+    <div className="w-full space-y-6 pb-8">
       <PageHeader
         title="Saved Messes"
         description="Your bookmarked campus dining options for quick access and comparison."
@@ -76,7 +79,7 @@ export const SavedMessesPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6 lg:gap-7">
           {savedMesses.map((mess) => {
             const placeholderImg = getMessPlaceholderImage(mess.id);
             const rating = mess.public_rating || mess.rating;

@@ -5,7 +5,7 @@ import { UtensilsCrossed, Sparkles, Database, Heart } from 'lucide-react';
 export const Footer: React.FC = () => {
   return (
     <footer className="bg-white border-t border-slate-200/80 text-slate-600 mt-auto">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="saas-container py-10 lg:py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           {/* Brand Info */}
           <div className="md:col-span-1 space-y-3">
@@ -39,12 +39,17 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <Link to="/preferences/intake" className="hover:text-blue-600 transition-colors">
-                  AI Preference Intake
+                  Dining Preferences
                 </Link>
               </li>
               <li>
                 <Link to="/recommendations" className="hover:text-blue-600 transition-colors">
                   Personalized Rankings
+                </Link>
+              </li>
+              <li>
+                <Link to="/assistant" className="hover:text-blue-600 transition-colors">
+                  AI Dining Assistant
                 </Link>
               </li>
               <li>
@@ -78,7 +83,7 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <Link to="/preferences/learned" className="hover:text-blue-600 transition-colors">
-                  Learned Taste Profile
+                  My Dining Preferences
                 </Link>
               </li>
               <li>

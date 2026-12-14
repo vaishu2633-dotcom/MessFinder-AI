@@ -24,7 +24,11 @@ export const ForgotPasswordPage: React.FC = () => {
     setIsLoading(true);
 
     if (isSupabaseConfigured) {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+      const redirectTo =
+        typeof window !== 'undefined' ? `${window.location.origin}/student/login` : undefined;
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo,
+      });
       if (error) {
         setErrorMessage(error.message);
         setIsLoading(false);
@@ -61,7 +65,7 @@ export const ForgotPasswordPage: React.FC = () => {
               <p className="text-xs text-slate-500 max-w-xs mx-auto">
                 We sent password reset instructions to <strong className="text-slate-800">{email}</strong>.
               </p>
-              <Link to="/login" className="block pt-2">
+              <Link to="/student/login" className="block pt-2">
                 <Button variant="outline" className="w-full justify-center">
                   Back to Log in
                 </Button>
@@ -98,7 +102,7 @@ export const ForgotPasswordPage: React.FC = () => {
 
               <CardFooter className="flex justify-center border-t border-slate-100">
                 <Link
-                  to="/login"
+                  to="/student/login"
                   className="text-xs text-slate-600 hover:text-slate-900 font-medium flex items-center gap-1.5"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" /> Return to Log in
